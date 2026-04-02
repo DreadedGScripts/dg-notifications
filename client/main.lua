@@ -1,6 +1,8 @@
 local NotifyConfig = (Config and Config.Notifications) or {}
 local UiConfig = NotifyConfig.ui or {}
 local DefaultPreset = (NotifyConfig.presets and NotifyConfig.presets.generic) or {}
+local DUPLICATE_ALERT_WINDOW_MS = 400
+local recentAlerts = {}
 
 local function dbg(message)
     if not NotifyConfig.debug then return end
@@ -33,6 +35,30 @@ end
 local function resolvePreset(name)
     local presets = NotifyConfig.presets or {}
     return presets[name] or DefaultPreset or {}
+end
+
+local function isDuplicateAlert(data)
+    if type(data) ~= 'table' then return false end
+
+    local now = GetGameTimer()
+    local key = table.concat({
+        asString(data.targetId, ''),
+        asString(data.playerName, ''),
+        asString(data.reason, ''),
+        asString(data.score, ''),
+        asString(data.threshold, ''),
+        asString(data.points, ''),
+        asString(data.mainText or data.message or data.title, ''),
+        asString(data.subText or data.description, '')
+    }, '|')
+
+    local lastTs = recentAlerts[key]
+    if lastTs and (now - lastTs) <= DUPLICATE_ALERT_WINDOW_MS then
+        return true
+    end
+
+    recentAlerts[key] = now
+    return false
 end
 
 local function feedFallback(message)
@@ -113,6 +139,10 @@ local function buildPayload(data, presetName)
 end
 
 local function notify(data, presetName)
+    if isDuplicateAlert(data) then
+        return
+    end
+
     local payload = buildPayload(data, presetName or 'generic')
     pushToNui(payload)
     feedFallback(payload.mainText)
