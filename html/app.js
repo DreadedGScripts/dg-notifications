@@ -1,6 +1,10 @@
 const alertsRoot = document.getElementById('alerts');
-const MAX_ALERTS = 4;
-const ALERT_LIFETIME_MS = 7000;
+let uiConfig = {
+  maxAlerts: 5,
+  alertLifetimeMs: 7000,
+  soundEnabled: true,
+  position: 'top-right'
+};
 let audioCtx = null;
 
 function safeText(value) {
@@ -45,6 +49,8 @@ function playTone(ctx, freq, startAt, duration, gainValue) {
 }
 
 function playThemedChime(severity) {
+  if (!uiConfig.soundEnabled) return;
+
   const ctx = getAudioContext();
   if (!ctx) return;
 
@@ -68,20 +74,91 @@ function playThemedChime(severity) {
   playTone(ctx, 659, now + 0.09, 0.12, 0.05);
 }
 
+function applyLayout() {
+  if (!alertsRoot) return;
+
+  alertsRoot.style.top = '';
+  alertsRoot.style.right = '';
+  alertsRoot.style.bottom = '';
+  alertsRoot.style.left = '';
+  alertsRoot.style.alignItems = '';
+
+  switch (String(uiConfig.position || 'top-right').toLowerCase()) {
+    case 'top-left':
+      alertsRoot.style.top = '3.2vh';
+      alertsRoot.style.left = '1.2vw';
+      break;
+    case 'bottom-right':
+      alertsRoot.style.bottom = '3.2vh';
+      alertsRoot.style.right = '1.2vw';
+      break;
+    case 'bottom-left':
+      alertsRoot.style.bottom = '3.2vh';
+      alertsRoot.style.left = '1.2vw';
+      break;
+    default:
+      alertsRoot.style.top = '3.2vh';
+      alertsRoot.style.right = '1.2vw';
+      break;
+  }
+}
+
+function normalizeMetric(metric) {
+  if (!metric || typeof metric !== 'object') return null;
+  const label = safeText(metric.label || 'Info');
+  const value = safeText(metric.value == null ? '' : metric.value);
+  if (!value) return null;
+  return { label, value };
+}
+
+function buildMetricsHtml(payload) {
+  let metrics = [];
+  if (Array.isArray(payload.metrics)) {
+    metrics = payload.metrics.map(normalizeMetric).filter(Boolean);
+  }
+
+  if (!metrics.length) {
+    return '';
+  }
+
+  const items = metrics.map((metric) => `
+    <div class="metric">
+      <span class="metric-label">${metric.label}</span>
+      <span class="metric-value">${metric.value}</span>
+    </div>
+  `).join('');
+
+  return `<div class="alert-metrics">${items}</div>`;
+}
+
+function applyConfig(configPayload) {
+  if (!configPayload || typeof configPayload !== 'object') return;
+
+  if (Number.isFinite(Number(configPayload.maxAlerts))) {
+    uiConfig.maxAlerts = Math.max(1, Math.min(10, Number(configPayload.maxAlerts)));
+  }
+  if (Number.isFinite(Number(configPayload.alertLifetimeMs))) {
+    uiConfig.alertLifetimeMs = Math.max(1000, Math.min(30000, Number(configPayload.alertLifetimeMs)));
+  }
+  if (typeof configPayload.soundEnabled === 'boolean') {
+    uiConfig.soundEnabled = configPayload.soundEnabled;
+  }
+  if (typeof configPayload.position === 'string' && configPayload.position.trim() !== '') {
+    uiConfig.position = configPayload.position;
+  }
+
+  applyLayout();
+}
+
 function pushAlert(payload) {
   if (!alertsRoot || !payload) return;
 
   const sevClass = severityClass(payload.severity);
-  const playerName = safeText(payload.playerName || 'Unknown');
-  const targetId = Number(payload.targetId || 0);
-  const reason = safeText(payload.reason || 'detection');
-  const score = Number(payload.score || 0);
-  const threshold = Number(payload.threshold || 0);
-  const points = Number(payload.points || 0);
   const timestamp = safeText(payload.timestamp || '');
-  const tag = safeText(payload.tag || 'Console :: Dectects');
-  const mainText = safeText(payload.mainText || `${playerName} (ID ${targetId}) triggered ${reason}`);
-  const subText = safeText(payload.subText || 'Admin intervention may be needed based on severity and score trend.');
+  const tag = safeText(payload.tag || 'Notification');
+  const mainText = safeText(payload.mainText || 'New notification');
+  const subText = safeText(payload.subText || '');
+  const metricsHtml = buildMetricsHtml(payload);
 
   playThemedChime(payload.severity);
 
@@ -96,40 +173,34 @@ function pushAlert(payload) {
       </div>
       <div class="alert-main">${mainText}</div>
       <div class="alert-sub">${subText}</div>
-      <div class="alert-metrics">
-        <div class="metric">
-          <span class="metric-label">Severity</span>
-          <span class="metric-value">${safeText(payload.severity || 'LOW')}</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">Score</span>
-          <span class="metric-value">${score}/${threshold}</span>
-        </div>
-        <div class="metric">
-          <span class="metric-label">Delta</span>
-          <span class="metric-value">+${points}</span>
-        </div>
-      </div>
+      ${metricsHtml}
     </div>
   `;
 
   alertsRoot.prepend(card);
 
-  while (alertsRoot.children.length > MAX_ALERTS) {
+  while (alertsRoot.children.length > uiConfig.maxAlerts) {
     alertsRoot.removeChild(alertsRoot.lastElementChild);
   }
 
   window.setTimeout(() => {
     card.classList.add('exiting');
     window.setTimeout(() => card.remove(), 240);
-  }, ALERT_LIFETIME_MS);
+  }, uiConfig.alertLifetimeMs);
 }
 
 window.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
 
+  if (data.type === 'setConfig') {
+    applyConfig(data.payload);
+    return;
+  }
+
   if (data.type === 'pushAlert') {
     pushAlert(data.payload);
   }
 });
+
+applyLayout();

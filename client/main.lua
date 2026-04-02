@@ -1,79 +1,189 @@
-local function severityLabel(severity)
+local NotifyConfig = (Config and Config.Notifications) or {}
+local UiConfig = NotifyConfig.ui or {}
+local DefaultPreset = (NotifyConfig.presets and NotifyConfig.presets.generic) or {}
+
+local function dbg(message)
+    if not NotifyConfig.debug then return end
+    print(('[dg-notifications] %s'):format(tostring(message)))
+end
+
+local function normalizeSeverity(severity)
     local level = tostring(severity or 'low'):lower()
-    if level == 'critical' then
+    if level == 'critical' or level == 'high' or level == 'error' then
         return 'CRITICAL'
-    elseif level == 'medium' then
+    elseif level == 'medium' or level == 'warn' or level == 'warning' then
         return 'MEDIUM'
     end
     return 'LOW'
 end
 
-local function showDetectionPopup(data)
-    local targetId = tonumber(data.targetId) or 0
-    local playerName = tostring(data.playerName or 'Unknown')
-    local reason = tostring(data.reason or 'detection')
-    local score = tonumber(data.score) or 0
-    local threshold = tonumber(data.threshold) or 0
-    local severity = severityLabel(data.severity)
-    local points = tonumber(data.points) or 0
-    local tag = data.tag and tostring(data.tag) or nil
-    local mainText = data.mainText and tostring(data.mainText) or nil
-    local subText = data.subText and tostring(data.subText) or nil
+local function getTimestamp()
+    return string.format('%02d:%02d:%02d', GetClockHours(), GetClockMinutes(), GetClockSeconds())
+end
 
-    local timestamp = string.format('%02d:%02d:%02d', GetClockHours(), GetClockMinutes(), GetClockSeconds())
+local function asString(value, fallback)
+    if value == nil then return tostring(fallback or '') end
+    return tostring(value)
+end
 
-    SendNUIMessage({
-        type = 'pushAlert',
-        payload = {
-            severity = severity,
-            playerName = playerName,
-            targetId = targetId,
-            reason = reason,
-            score = score,
-            threshold = threshold,
-            points = points,
-            timestamp = timestamp,
-            tag = tag,
-            mainText = mainText,
-            subText = subText
-        }
-    })
+local function asNumber(value, fallback)
+    return tonumber(value) or tonumber(fallback) or 0
+end
 
-    -- Fallback: always show a native feed line in case NUI is unavailable for a client.
-    local feedMessage = string.format(
-        'Score Update: %s (+%d) | %d/%d',
-        reason,
-        points,
-        score,
-        threshold
-    )
+local function resolvePreset(name)
+    local presets = NotifyConfig.presets or {}
+    return presets[name] or DefaultPreset or {}
+end
+
+local function feedFallback(message)
+    if not (NotifyConfig.feedFallback and NotifyConfig.feedFallback.enabled) then
+        return
+    end
     BeginTextCommandThefeedPost('STRING')
-    AddTextComponentSubstringPlayerName(feedMessage)
+    AddTextComponentSubstringPlayerName(asString(message, 'Notification'))
     EndTextCommandThefeedPostTicker(false, true)
 end
 
-RegisterNetEvent('dg-notifications:client:adminDetectionAlert', function(data)
-    if type(data) ~= 'table' then
-        return
+local function pushToNui(payload)
+    SendNUIMessage({
+        type = 'pushAlert',
+        payload = payload
+    })
+end
+
+local function sendUiConfig()
+    SendNUIMessage({
+        type = 'setConfig',
+        payload = {
+            maxAlerts = asNumber(UiConfig.maxAlerts, 5),
+            alertLifetimeMs = asNumber(UiConfig.alertLifetimeMs, 7000),
+            soundEnabled = UiConfig.soundEnabled ~= false,
+            position = asString(UiConfig.position, 'top-right')
+        }
+    })
+end
+
+local function buildPayload(data, presetName)
+    local incoming = type(data) == 'table' and data or {}
+    local preset = resolvePreset(presetName)
+
+    local playerName = asString(incoming.playerName, 'Unknown')
+    local targetId = asNumber(incoming.targetId, 0)
+    local reason = asString(incoming.reason, 'event')
+    local score = asNumber(incoming.score, nil)
+    local threshold = asNumber(incoming.threshold, nil)
+    local points = asNumber(incoming.points, nil)
+
+    local tag = asString(incoming.tag, preset.tag or NotifyConfig.defaults and NotifyConfig.defaults.tag or 'Notification')
+    local mainText = incoming.mainText or incoming.message or incoming.title
+    if not mainText then
+        mainText = string.format('%s (ID %d) triggered %s', playerName, targetId, reason)
     end
 
-    showDetectionPopup(data)
+    local subText = incoming.subText or incoming.description
+    if not subText then
+        subText = NotifyConfig.defaults and NotifyConfig.defaults.subText or ''
+    end
+
+    local normalizedSeverity = normalizeSeverity(incoming.severity or preset.severity or NotifyConfig.defaults and NotifyConfig.defaults.severity)
+
+    local metrics = {}
+    if incoming.metrics and type(incoming.metrics) == 'table' then
+        metrics = incoming.metrics
+    else
+        if incoming.severity ~= nil or presetName == 'admin' then
+            table.insert(metrics, { label = 'Severity', value = normalizedSeverity })
+        end
+        if incoming.score ~= nil and incoming.threshold ~= nil then
+            table.insert(metrics, { label = 'Score', value = string.format('%d/%d', score, threshold) })
+        end
+        if incoming.points ~= nil then
+            table.insert(metrics, { label = 'Delta', value = string.format('+%d', points) })
+        end
+    end
+
+    return {
+        severity = normalizedSeverity,
+        tag = tag,
+        mainText = asString(mainText, ''),
+        subText = asString(subText, ''),
+        timestamp = asString(incoming.timestamp, getTimestamp()),
+        metrics = metrics
+    }
+end
+
+local function notify(data, presetName)
+    local payload = buildPayload(data, presetName or 'generic')
+    pushToNui(payload)
+    feedFallback(payload.mainText)
+    dbg(('Notification emitted [%s]: %s'):format(presetName or 'generic', payload.mainText))
+end
+
+RegisterNetEvent('dg-notifications:client:notify', function(data)
+    notify(data, 'generic')
 end)
 
--- Test command: /dgnotifytest [low|medium|critical]
+RegisterNetEvent('dg-notifications:client:dispatch', function(data)
+    notify(data, 'dispatch')
+end)
+
+RegisterNetEvent('dg-notifications:client:ems', function(data)
+    notify(data, 'ems')
+end)
+
+-- Backward-compatible event used by dg-adminmenu.
+RegisterNetEvent('dg-notifications:client:adminDetectionAlert', function(data)
+    notify(data, 'admin')
+end)
+
+if NotifyConfig.compatibility and NotifyConfig.compatibility.enableQBNotifyReplacement then
+    RegisterNetEvent('QBCore:Notify', function(text, notifyType)
+        notify({
+            tag = 'QBCore',
+            message = asString(text, 'Notification'),
+            severity = notifyType
+        }, 'generic')
+    end)
+end
+
+exports('Notify', function(data)
+    notify(data, 'generic')
+end)
+
+exports('Dispatch', function(data)
+    notify(data, 'dispatch')
+end)
+
+exports('EMS', function(data)
+    notify(data, 'ems')
+end)
+
+CreateThread(function()
+    Wait(200)
+    sendUiConfig()
+end)
+
+-- Test command: /dgnotifytest [low|medium|critical] [generic|dispatch|ems|admin]
 RegisterCommand('dgnotifytest', function(_, args)
     local requestedSeverity = tostring(args and args[1] or 'medium'):lower()
     if requestedSeverity ~= 'low' and requestedSeverity ~= 'medium' and requestedSeverity ~= 'critical' then
         requestedSeverity = 'medium'
     end
 
-    showDetectionPopup({
+    local preset = tostring(args and args[2] or 'generic'):lower()
+    if preset ~= 'generic' and preset ~= 'dispatch' and preset ~= 'ems' and preset ~= 'admin' then
+        preset = 'generic'
+    end
+
+    notify({
         targetId = GetPlayerServerId(PlayerId()) or 0,
         playerName = GetPlayerName(PlayerId()) or 'Test Player',
         reason = 'test_notification_command',
         score = 7,
         threshold = 10,
         points = requestedSeverity == 'critical' and 3 or (requestedSeverity == 'medium' and 2 or 1),
-        severity = requestedSeverity
-    })
+        severity = requestedSeverity,
+        mainText = ('%s preset test notification'):format(preset:upper()),
+        subText = 'This is a preview for configured layout, sound, and style.'
+    }, preset)
 end, false)
