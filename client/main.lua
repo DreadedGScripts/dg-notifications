@@ -3,6 +3,8 @@ local UiConfig = NotifyConfig.ui or {}
 local DefaultPreset = (NotifyConfig.presets and NotifyConfig.presets.generic) or {}
 local DUPLICATE_ALERT_WINDOW_MS = 400
 local recentAlerts = {}
+local nuiReady = false
+local pendingAlerts = {}
 
 local function dbg(message)
     if not NotifyConfig.debug then return end
@@ -71,6 +73,11 @@ local function feedFallback(message)
 end
 
 local function pushToNui(payload)
+    if not nuiReady then
+        table.insert(pendingAlerts, payload)
+        return
+    end
+
     SendNUIMessage({
         type = 'pushAlert',
         payload = payload
@@ -78,6 +85,10 @@ local function pushToNui(payload)
 end
 
 local function sendUiConfig()
+    if not nuiReady then
+        return
+    end
+
     SendNUIMessage({
         type = 'setConfig',
         payload = {
@@ -87,6 +98,20 @@ local function sendUiConfig()
             position = asString(UiConfig.position, 'top-right')
         }
     })
+end
+
+local function flushPendingAlerts()
+    if not nuiReady then return end
+    if #pendingAlerts == 0 then return end
+
+    for i = 1, #pendingAlerts do
+        SendNUIMessage({
+            type = 'pushAlert',
+            payload = pendingAlerts[i]
+        })
+    end
+
+    pendingAlerts = {}
 end
 
 local function buildPayload(data, presetName)
@@ -138,14 +163,17 @@ local function buildPayload(data, presetName)
     }
 end
 
-local function notify(data, presetName)
+local function notify(data, presetName, options)
     if isDuplicateAlert(data) then
         return
     end
 
     local payload = buildPayload(data, presetName or 'generic')
+    local shouldUseFeedFallback = not (type(options) == 'table' and options.skipFeedFallback == true)
     pushToNui(payload)
-    feedFallback(payload.mainText)
+    if shouldUseFeedFallback then
+        feedFallback(payload.mainText)
+    end
     dbg(('Notification emitted [%s]: %s'):format(presetName or 'generic', payload.mainText))
 end
 
@@ -163,7 +191,7 @@ end)
 
 -- Backward-compatible event used by dg-adminmenu.
 RegisterNetEvent('dg-notifications:client:adminDetectionAlert', function(data)
-    notify(data, 'admin')
+    notify(data, 'admin', { skipFeedFallback = true })
 end)
 
 if NotifyConfig.compatibility and NotifyConfig.compatibility.enableQBNotifyReplacement then
@@ -188,9 +216,26 @@ exports('EMS', function(data)
     notify(data, 'ems')
 end)
 
-CreateThread(function()
-    Wait(200)
+RegisterNUICallback('dgNotificationsReady', function(_, cb)
+    nuiReady = true
     sendUiConfig()
+    flushPendingAlerts()
+
+    if cb then
+        cb({ ok = true })
+    end
+end)
+
+CreateThread(function()
+    -- Keep retrying initial config briefly in case the NUI loads slowly.
+    for _ = 1, 15 do
+        Wait(500)
+        if nuiReady then
+            sendUiConfig()
+            flushPendingAlerts()
+            return
+        end
+    end
 end)
 
 -- Test command: /dgnotifytest [low|medium|critical] [generic|dispatch|ems|admin]

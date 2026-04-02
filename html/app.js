@@ -204,3 +204,24 @@ window.addEventListener('message', (event) => {
 });
 
 applyLayout();
+
+function signalReadyToClient() {
+  if (typeof GetParentResourceName !== 'function') return;
+
+  fetch(`https://${GetParentResourceName()}/dgNotificationsReady`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+    body: '{}'
+  }).catch(() => {
+    // Silent failure: client will retry config sync.
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', signalReadyToClient, { once: true });
+} else {
+  signalReadyToClient();
+}
+
+// Safety retry in case CEF/NUI loads slowly.
+window.setTimeout(signalReadyToClient, 300);
