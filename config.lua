@@ -28,19 +28,23 @@ Config.Notifications = {
     presets = {
         generic = {
             tag = 'Notification',
-            severity = 'low'
+            severity = 'low',
+            theme = 'generic'
         },
         dispatch = {
             tag = 'Dispatch',
-            severity = 'medium'
+            severity = 'medium',
+            theme = 'dispatch'
         },
         ems = {
             tag = 'EMS',
-            severity = 'medium'
+            severity = 'medium',
+            theme = 'ems'
         },
         admin = {
             tag = 'Console :: Detects',
-            severity = 'low'
+            severity = 'low',
+            theme = 'admin'
         }
     }
 }

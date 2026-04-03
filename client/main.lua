@@ -137,6 +137,7 @@ local function buildPayload(data, presetName)
     end
 
     local normalizedSeverity = normalizeSeverity(incoming.severity or preset.severity or NotifyConfig.defaults and NotifyConfig.defaults.severity)
+    local theme = asString(incoming.theme, preset.theme or 'generic')
 
     local metrics = {}
     if incoming.metrics and type(incoming.metrics) == 'table' then
@@ -149,13 +150,14 @@ local function buildPayload(data, presetName)
             table.insert(metrics, { label = 'Score', value = string.format('%d/%d', score, threshold) })
         end
         if incoming.points ~= nil then
-            table.insert(metrics, { label = 'Delta', value = string.format('+%d', points) })
+            table.insert(metrics, { label = 'Score Change', value = string.format('+%d', points) })
         end
     end
 
     return {
         severity = normalizedSeverity,
         tag = tag,
+        theme = theme,
         mainText = asString(mainText, ''),
         subText = asString(subText, ''),
         timestamp = asString(incoming.timestamp, getTimestamp()),

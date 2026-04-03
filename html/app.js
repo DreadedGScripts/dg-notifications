@@ -23,6 +23,15 @@ function severityClass(value) {
   return 'low';
 }
 
+function sanitizeTheme(value) {
+  const normalized = String(value || 'generic')
+    .toLowerCase()
+    .replace(/[^a-z-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+  return normalized || 'generic';
+}
+
 function getAudioContext() {
   if (audioCtx) return audioCtx;
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -154,6 +163,7 @@ function pushAlert(payload) {
   if (!alertsRoot || !payload) return;
 
   const sevClass = severityClass(payload.severity);
+  const theme = sanitizeTheme(payload.theme);
   const timestamp = safeText(payload.timestamp || '');
   const tag = safeText(payload.tag || 'Notification');
   const mainText = safeText(payload.mainText || 'New notification');
@@ -163,7 +173,7 @@ function pushAlert(payload) {
   playThemedChime(payload.severity);
 
   const card = document.createElement('div');
-  card.className = 'alert-card';
+  card.className = `alert-card theme-${theme}`;
   card.innerHTML = `
     <div class="alert-accent ${sevClass}"></div>
     <div class="alert-content">

@@ -53,6 +53,34 @@ body {
   animation: alertIn 260ms ease-out forwards;
 }
 
+.alert-card.theme-generic {
+  border-color: rgba(70, 120, 190, 0.28);
+  background:
+    radial-gradient(70% 90% at 100% 0%, rgba(79, 195, 255, 0.16), transparent 60%),
+    linear-gradient(180deg, rgba(21, 34, 58, 0.96), rgba(16, 25, 43, 0.94));
+}
+
+.alert-card.theme-dispatch {
+  border-color: rgba(245, 165, 36, 0.34);
+  background:
+    radial-gradient(70% 90% at 100% 0%, rgba(245, 165, 36, 0.18), transparent 60%),
+    linear-gradient(180deg, rgba(42, 30, 12, 0.96), rgba(29, 20, 8, 0.94));
+}
+
+.alert-card.theme-ems {
+  border-color: rgba(67, 217, 163, 0.34);
+  background:
+    radial-gradient(70% 90% at 100% 0%, rgba(67, 217, 163, 0.18), transparent 60%),
+    linear-gradient(180deg, rgba(12, 42, 33, 0.96), rgba(8, 29, 24, 0.94));
+}
+
+.alert-card.theme-admin {
+  border-color: rgba(255, 91, 110, 0.34);
+  background:
+    radial-gradient(70% 90% at 100% 0%, rgba(255, 91, 110, 0.18), transparent 60%),
+    linear-gradient(180deg, rgba(46, 18, 28, 0.96), rgba(31, 12, 19, 0.94));
+}
+
 .alert-card::before {
   content: "";
   position: absolute;
@@ -109,6 +137,22 @@ body {
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--accent-2);
+}
+
+.alert-card.theme-generic .alert-tag {
+  color: var(--accent-2);
+}
+
+.alert-card.theme-dispatch .alert-tag {
+  color: #ffd08a;
+}
+
+.alert-card.theme-ems .alert-tag {
+  color: #8bf2ce;
+}
+
+.alert-card.theme-admin .alert-tag {
+  color: #ff9cab;
 }
 
 .alert-time {
