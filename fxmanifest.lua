@@ -17,6 +17,10 @@ client_scripts {
     'client/main.lua'
 }
 
+server_scripts {
+    'server/version_check.lua'
+}
+
 files {
     'config.lua',
     'html/index.html',
