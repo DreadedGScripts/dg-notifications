@@ -177,6 +177,7 @@ function pushAlert(payload) {
   const delayMs = sanitizeMs(payload.delayMs, 0, 8000, 0);
   const fadeInMs = sanitizeMs(payload.fadeInMs, 80, 4000, 260);
   const fadeOutMs = sanitizeMs(payload.fadeOutMs, 80, 4000, 220);
+  const lifetimeMs = sanitizeMs(payload.lifetimeMs, 1000, 60000, uiConfig.alertLifetimeMs);
   const pulseEnabled = payload.pulseEnabled === true;
   const pulseIntervalMs = sanitizeMs(payload.pulseIntervalMs, 0, 5000, 0);
   const pulseDurationMs = sanitizeMs(payload.pulseDurationMs, 80, 2000, 180);
@@ -232,7 +233,7 @@ function pushAlert(payload) {
       pulseTimer = null;
     }
     window.setTimeout(() => card.remove(), fadeOutMs + 30);
-  }, delayMs + uiConfig.alertLifetimeMs);
+  }, delayMs + lifetimeMs);
 }
 
 window.addEventListener('message', (event) => {

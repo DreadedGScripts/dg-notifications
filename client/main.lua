@@ -163,6 +163,7 @@ local function buildPayload(data, presetName)
     local delayMs = clampNumber(incoming.delayMs, 0, 8000, preset.delayMs or (NotifyConfig.defaults and NotifyConfig.defaults.delayMs) or 0)
     local fadeInMs = clampNumber(incoming.fadeInMs, 80, 4000, preset.fadeInMs or (NotifyConfig.defaults and NotifyConfig.defaults.fadeInMs) or 260)
     local fadeOutMs = clampNumber(incoming.fadeOutMs, 80, 4000, preset.fadeOutMs or (NotifyConfig.defaults and NotifyConfig.defaults.fadeOutMs) or 220)
+    local lifetimeMs = clampNumber(incoming.lifetimeMs, 1000, 60000, preset.lifetimeMs or (NotifyConfig.defaults and NotifyConfig.defaults.lifetimeMs) or UiConfig.alertLifetimeMs or 7000)
     local pulseEnabled = asBool(incoming.pulseEnabled, asBool(preset.pulseEnabled, asBool(NotifyConfig.defaults and NotifyConfig.defaults.pulseEnabled, false)))
     local pulseIntervalMs = clampNumber(incoming.pulseIntervalMs, 0, 5000, preset.pulseIntervalMs or (NotifyConfig.defaults and NotifyConfig.defaults.pulseIntervalMs) or 0)
     local pulseDurationMs = clampNumber(incoming.pulseDurationMs, 80, 2000, preset.pulseDurationMs or (NotifyConfig.defaults and NotifyConfig.defaults.pulseDurationMs) or 180)
@@ -193,6 +194,7 @@ local function buildPayload(data, presetName)
         delayMs = delayMs,
         fadeInMs = fadeInMs,
         fadeOutMs = fadeOutMs,
+        lifetimeMs = lifetimeMs,
         pulseEnabled = pulseEnabled,
         pulseIntervalMs = pulseIntervalMs,
         pulseDurationMs = pulseDurationMs
