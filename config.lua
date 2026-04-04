@@ -11,7 +11,7 @@ Config.Notifications = {
     },
 
     feedFallback = {
-        enabled = true
+        enabled = false
     },
 
     compatibility = {
@@ -22,29 +22,81 @@ Config.Notifications = {
         tag = 'Notification',
         mainText = 'New notification',
         subText = '',
-        severity = 'low'
+        severity = 'low',
+        delayMs = 0,
+        fadeInMs = 260,
+        fadeOutMs = 220,
+        pulseEnabled = false,
+        pulseIntervalMs = 0,
+        pulseDurationMs = 180
     },
 
     presets = {
         generic = {
             tag = 'Notification',
             severity = 'low',
-            theme = 'generic'
+            theme = 'generic',
+            delayMs = 0,
+            fadeInMs = 260,
+            fadeOutMs = 220,
+            pulseEnabled = false,
+            pulseIntervalMs = 0,
+            pulseDurationMs = 180
         },
         dispatch = {
             tag = 'Dispatch',
             severity = 'medium',
-            theme = 'dispatch'
+            theme = 'dispatch',
+            delayMs = 0,
+            fadeInMs = 220,
+            fadeOutMs = 220,
+            pulseEnabled = false,
+            pulseIntervalMs = 0,
+            pulseDurationMs = 160
         },
         ems = {
             tag = 'EMS',
             severity = 'medium',
-            theme = 'ems'
+            theme = 'ems',
+            delayMs = 0,
+            fadeInMs = 220,
+            fadeOutMs = 220,
+            pulseEnabled = false,
+            pulseIntervalMs = 0,
+            pulseDurationMs = 180
+        },
+        waterrescue = {
+            tag = 'Water Rescue',
+            severity = 'medium',
+            theme = 'waterrescue',
+            delayMs = 0,
+            fadeInMs = 220,
+            fadeOutMs = 220,
+            pulseEnabled = false,
+            pulseIntervalMs = 0,
+            pulseDurationMs = 190
+        },
+        ambulance = {
+            tag = 'Ambulance',
+            severity = 'medium',
+            theme = 'ambulance',
+            delayMs = 0,
+            fadeInMs = 200,
+            fadeOutMs = 220,
+            pulseEnabled = false,
+            pulseIntervalMs = 0,
+            pulseDurationMs = 180
         },
         admin = {
             tag = 'Console :: Detects',
             severity = 'low',
-            theme = 'admin'
+            theme = 'admin',
+            delayMs = 0,
+            fadeInMs = 180,
+            fadeOutMs = 200,
+            pulseEnabled = false,
+            pulseIntervalMs = 0,
+            pulseDurationMs = 140
         }
     }
 }

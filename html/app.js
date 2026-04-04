@@ -159,6 +159,11 @@ function applyConfig(configPayload) {
   applyLayout();
 }
 
+function sanitizeMs(value, minValue, maxValue, fallback) {
+  if (!Number.isFinite(Number(value))) return fallback;
+  return Math.max(minValue, Math.min(maxValue, Number(value)));
+}
+
 function pushAlert(payload) {
   if (!alertsRoot || !payload) return;
 
@@ -169,11 +174,21 @@ function pushAlert(payload) {
   const mainText = safeText(payload.mainText || 'New notification');
   const subText = safeText(payload.subText || '');
   const metricsHtml = buildMetricsHtml(payload);
+  const delayMs = sanitizeMs(payload.delayMs, 0, 8000, 0);
+  const fadeInMs = sanitizeMs(payload.fadeInMs, 80, 4000, 260);
+  const fadeOutMs = sanitizeMs(payload.fadeOutMs, 80, 4000, 220);
+  const pulseEnabled = payload.pulseEnabled === true;
+  const pulseIntervalMs = sanitizeMs(payload.pulseIntervalMs, 0, 5000, 0);
+  const pulseDurationMs = sanitizeMs(payload.pulseDurationMs, 80, 2000, 180);
 
-  playThemedChime(payload.severity);
+  window.setTimeout(() => playThemedChime(payload.severity), delayMs);
 
   const card = document.createElement('div');
   card.className = `alert-card theme-${theme}`;
+  card.style.setProperty('--alert-delay-ms', `${delayMs}ms`);
+  card.style.setProperty('--alert-in-ms', `${fadeInMs}ms`);
+  card.style.setProperty('--alert-out-ms', `${fadeOutMs}ms`);
+  card.style.setProperty('--alert-pulse-ms', `${pulseDurationMs}ms`);
   card.innerHTML = `
     <div class="alert-accent ${sevClass}"></div>
     <div class="alert-content">
@@ -187,16 +202,37 @@ function pushAlert(payload) {
     </div>
   `;
 
+  const accentEl = card.querySelector('.alert-accent');
+  let pulseTimer = null;
+
+  const triggerPulse = () => {
+    if (!accentEl) return;
+    accentEl.classList.remove('pulse-beat');
+    void accentEl.offsetWidth;
+    accentEl.classList.add('pulse-beat');
+  };
+
   alertsRoot.prepend(card);
 
   while (alertsRoot.children.length > uiConfig.maxAlerts) {
     alertsRoot.removeChild(alertsRoot.lastElementChild);
   }
 
+  if (pulseEnabled && pulseIntervalMs > 0) {
+    window.setTimeout(() => {
+      triggerPulse();
+      pulseTimer = window.setInterval(triggerPulse, pulseIntervalMs);
+    }, delayMs);
+  }
+
   window.setTimeout(() => {
     card.classList.add('exiting');
-    window.setTimeout(() => card.remove(), 240);
-  }, uiConfig.alertLifetimeMs);
+    if (pulseTimer) {
+      window.clearInterval(pulseTimer);
+      pulseTimer = null;
+    }
+    window.setTimeout(() => card.remove(), fadeOutMs + 30);
+  }, delayMs + uiConfig.alertLifetimeMs);
 }
 
 window.addEventListener('message', (event) => {

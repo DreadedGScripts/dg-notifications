@@ -34,6 +34,28 @@ local function asNumber(value, fallback)
     return tonumber(value) or tonumber(fallback) or 0
 end
 
+local function clampNumber(value, minValue, maxValue, fallback)
+    local n = tonumber(value)
+    if not n then
+        n = tonumber(fallback) or minValue
+    end
+    if n < minValue then n = minValue end
+    if n > maxValue then n = maxValue end
+    return n
+end
+
+local function asBool(value, fallback)
+    if type(value) == 'boolean' then
+        return value
+    end
+    if type(value) == 'string' then
+        local v = value:lower()
+        if v == 'true' or v == '1' then return true end
+        if v == 'false' or v == '0' then return false end
+    end
+    return fallback == true
+end
+
 local function resolvePreset(name)
     local presets = NotifyConfig.presets or {}
     return presets[name] or DefaultPreset or {}
@@ -67,9 +89,9 @@ local function feedFallback(message)
     if not (NotifyConfig.feedFallback and NotifyConfig.feedFallback.enabled) then
         return
     end
-    BeginTextCommandThefeedPost('STRING')
-    AddTextComponentSubstringPlayerName(asString(message, 'Notification'))
-    EndTextCommandThefeedPostTicker(false, true)
+
+    -- Native GTA feed toasts are intentionally disabled.
+    dbg(('Feed fallback suppressed: %s'):format(asString(message, 'Notification')))
 end
 
 local function pushToNui(payload)
@@ -138,6 +160,12 @@ local function buildPayload(data, presetName)
 
     local normalizedSeverity = normalizeSeverity(incoming.severity or preset.severity or NotifyConfig.defaults and NotifyConfig.defaults.severity)
     local theme = asString(incoming.theme, preset.theme or 'generic')
+    local delayMs = clampNumber(incoming.delayMs, 0, 8000, preset.delayMs or (NotifyConfig.defaults and NotifyConfig.defaults.delayMs) or 0)
+    local fadeInMs = clampNumber(incoming.fadeInMs, 80, 4000, preset.fadeInMs or (NotifyConfig.defaults and NotifyConfig.defaults.fadeInMs) or 260)
+    local fadeOutMs = clampNumber(incoming.fadeOutMs, 80, 4000, preset.fadeOutMs or (NotifyConfig.defaults and NotifyConfig.defaults.fadeOutMs) or 220)
+    local pulseEnabled = asBool(incoming.pulseEnabled, asBool(preset.pulseEnabled, asBool(NotifyConfig.defaults and NotifyConfig.defaults.pulseEnabled, false)))
+    local pulseIntervalMs = clampNumber(incoming.pulseIntervalMs, 0, 5000, preset.pulseIntervalMs or (NotifyConfig.defaults and NotifyConfig.defaults.pulseIntervalMs) or 0)
+    local pulseDurationMs = clampNumber(incoming.pulseDurationMs, 80, 2000, preset.pulseDurationMs or (NotifyConfig.defaults and NotifyConfig.defaults.pulseDurationMs) or 180)
 
     local metrics = {}
     if incoming.metrics and type(incoming.metrics) == 'table' then
@@ -161,7 +189,13 @@ local function buildPayload(data, presetName)
         mainText = asString(mainText, ''),
         subText = asString(subText, ''),
         timestamp = asString(incoming.timestamp, getTimestamp()),
-        metrics = metrics
+        metrics = metrics,
+        delayMs = delayMs,
+        fadeInMs = fadeInMs,
+        fadeOutMs = fadeOutMs,
+        pulseEnabled = pulseEnabled,
+        pulseIntervalMs = pulseIntervalMs,
+        pulseDurationMs = pulseDurationMs
     }
 end
 
@@ -191,6 +225,14 @@ RegisterNetEvent('dg-notifications:client:ems', function(data)
     notify(data, 'ems')
 end)
 
+RegisterNetEvent('dg-notifications:client:waterRescue', function(data)
+    notify(data, 'waterrescue')
+end)
+
+RegisterNetEvent('dg-notifications:client:ambulance', function(data)
+    notify(data, 'ambulance')
+end)
+
 -- Backward-compatible event used by dg-adminmenu.
 RegisterNetEvent('dg-notifications:client:adminDetectionAlert', function(data)
     notify(data, 'admin', { skipFeedFallback = true })
@@ -218,6 +260,14 @@ exports('EMS', function(data)
     notify(data, 'ems')
 end)
 
+exports('WaterRescue', function(data)
+    notify(data, 'waterrescue')
+end)
+
+exports('Ambulance', function(data)
+    notify(data, 'ambulance')
+end)
+
 RegisterNUICallback('dgNotificationsReady', function(_, cb)
     nuiReady = true
     sendUiConfig()
@@ -240,7 +290,7 @@ CreateThread(function()
     end
 end)
 
--- Test command: /dgnotifytest [low|medium|critical] [generic|dispatch|ems|admin]
+-- Test command: /dgnotifytest [low|medium|critical] [generic|dispatch|ems|waterrescue|ambulance|admin]
 RegisterCommand('dgnotifytest', function(_, args)
     local requestedSeverity = tostring(args and args[1] or 'medium'):lower()
     if requestedSeverity ~= 'low' and requestedSeverity ~= 'medium' and requestedSeverity ~= 'critical' then
@@ -248,7 +298,7 @@ RegisterCommand('dgnotifytest', function(_, args)
     end
 
     local preset = tostring(args and args[2] or 'generic'):lower()
-    if preset ~= 'generic' and preset ~= 'dispatch' and preset ~= 'ems' and preset ~= 'admin' then
+    if preset ~= 'generic' and preset ~= 'dispatch' and preset ~= 'ems' and preset ~= 'waterrescue' and preset ~= 'ambulance' and preset ~= 'admin' then
         preset = 'generic'
     end
 

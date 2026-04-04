@@ -50,7 +50,8 @@ body {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(126, 226, 255, 0.18);
   transform: translateX(24px) scale(0.96);
   opacity: 0;
-  animation: alertIn 260ms ease-out forwards;
+  animation: alertIn var(--alert-in-ms, 260ms) ease-out forwards;
+  animation-delay: var(--alert-delay-ms, 0ms);
 }
 
 .alert-card.theme-generic {
@@ -74,6 +75,20 @@ body {
     linear-gradient(180deg, rgba(12, 42, 33, 0.96), rgba(8, 29, 24, 0.94));
 }
 
+.alert-card.theme-waterrescue {
+  border-color: rgba(92, 215, 255, 0.36);
+  background:
+    radial-gradient(80% 90% at 100% 0%, rgba(92, 215, 255, 0.20), transparent 62%),
+    linear-gradient(180deg, rgba(10, 34, 58, 0.96), rgba(7, 21, 38, 0.95));
+}
+
+.alert-card.theme-ambulance {
+  border-color: rgba(255, 122, 84, 0.36);
+  background:
+    radial-gradient(78% 90% at 100% 0%, rgba(255, 122, 84, 0.20), transparent 62%),
+    linear-gradient(180deg, rgba(56, 21, 17, 0.96), rgba(36, 14, 11, 0.95));
+}
+
 .alert-card.theme-admin {
   border-color: rgba(255, 91, 110, 0.34);
   background:
@@ -93,7 +108,8 @@ body {
 }
 
 .alert-card.exiting {
-  animation: alertOut 220ms ease-in forwards;
+  animation: alertOut var(--alert-out-ms, 220ms) ease-in forwards;
+  animation-delay: 0ms;
 }
 
 .alert-accent {
@@ -116,6 +132,10 @@ body {
 .alert-accent.low {
   background: var(--low);
   box-shadow: 0 0 10px rgba(67, 217, 163, 0.65);
+}
+
+.alert-accent.pulse-beat {
+  animation: alertAccentPulse var(--alert-pulse-ms, 180ms) ease-out 1;
 }
 
 .alert-content {
@@ -153,6 +173,14 @@ body {
 
 .alert-card.theme-admin .alert-tag {
   color: #ff9cab;
+}
+
+.alert-card.theme-waterrescue .alert-tag {
+  color: #9ee9ff;
+}
+
+.alert-card.theme-ambulance .alert-tag {
+  color: #ffc2ae;
 }
 
 .alert-time {
@@ -215,5 +243,20 @@ body {
   to {
     opacity: 0;
     transform: translateX(22px) scale(0.98);
+  }
+}
+
+@keyframes alertAccentPulse {
+  0% {
+    filter: brightness(1);
+    transform: scaleX(1);
+  }
+  45% {
+    filter: brightness(1.9);
+    transform: scaleX(1.06);
+  }
+  100% {
+    filter: brightness(1);
+    transform: scaleX(1);
   }
 }
