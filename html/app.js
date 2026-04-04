@@ -6,6 +6,7 @@ let uiConfig = {
   position: 'top-right'
 };
 let audioCtx = null;
+const activeAlertsByReplaceKey = new Map();
 
 function safeText(value) {
   return String(value == null ? '' : value)
@@ -181,11 +182,15 @@ function pushAlert(payload) {
   const pulseEnabled = payload.pulseEnabled === true;
   const pulseIntervalMs = sanitizeMs(payload.pulseIntervalMs, 0, 5000, 0);
   const pulseDurationMs = sanitizeMs(payload.pulseDurationMs, 80, 2000, 180);
+  const replaceKey = typeof payload.replaceKey === 'string' ? payload.replaceKey.trim() : '';
 
   window.setTimeout(() => playThemedChime(payload.severity), delayMs);
 
   const card = document.createElement('div');
   card.className = `alert-card theme-${theme}`;
+  if (replaceKey) {
+    card.dataset.replaceKey = replaceKey;
+  }
   card.style.setProperty('--alert-delay-ms', `${delayMs}ms`);
   card.style.setProperty('--alert-in-ms', `${fadeInMs}ms`);
   card.style.setProperty('--alert-out-ms', `${fadeOutMs}ms`);
@@ -213,10 +218,25 @@ function pushAlert(payload) {
     accentEl.classList.add('pulse-beat');
   };
 
+  if (replaceKey && activeAlertsByReplaceKey.has(replaceKey)) {
+    const existing = activeAlertsByReplaceKey.get(replaceKey);
+    if (existing && existing.isConnected) {
+      existing.remove();
+    }
+    activeAlertsByReplaceKey.delete(replaceKey);
+  }
+
   alertsRoot.prepend(card);
+  if (replaceKey) {
+    activeAlertsByReplaceKey.set(replaceKey, card);
+  }
 
   while (alertsRoot.children.length > uiConfig.maxAlerts) {
-    alertsRoot.removeChild(alertsRoot.lastElementChild);
+    const removed = alertsRoot.lastElementChild;
+    alertsRoot.removeChild(removed);
+    if (removed && removed.dataset && removed.dataset.replaceKey) {
+      activeAlertsByReplaceKey.delete(removed.dataset.replaceKey);
+    }
   }
 
   if (pulseEnabled && pulseIntervalMs > 0) {
@@ -232,7 +252,12 @@ function pushAlert(payload) {
       window.clearInterval(pulseTimer);
       pulseTimer = null;
     }
-    window.setTimeout(() => card.remove(), fadeOutMs + 30);
+    window.setTimeout(() => {
+      if (replaceKey) {
+        activeAlertsByReplaceKey.delete(replaceKey);
+      }
+      card.remove();
+    }, fadeOutMs + 30);
   }, delayMs + lifetimeMs);
 }
 

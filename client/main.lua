@@ -167,6 +167,7 @@ local function buildPayload(data, presetName)
     local pulseEnabled = asBool(incoming.pulseEnabled, asBool(preset.pulseEnabled, asBool(NotifyConfig.defaults and NotifyConfig.defaults.pulseEnabled, false)))
     local pulseIntervalMs = clampNumber(incoming.pulseIntervalMs, 0, 5000, preset.pulseIntervalMs or (NotifyConfig.defaults and NotifyConfig.defaults.pulseIntervalMs) or 0)
     local pulseDurationMs = clampNumber(incoming.pulseDurationMs, 80, 2000, preset.pulseDurationMs or (NotifyConfig.defaults and NotifyConfig.defaults.pulseDurationMs) or 180)
+    local replaceKey = asString(incoming.replaceKey, '')
 
     local metrics = {}
     if incoming.metrics and type(incoming.metrics) == 'table' then
@@ -197,7 +198,8 @@ local function buildPayload(data, presetName)
         lifetimeMs = lifetimeMs,
         pulseEnabled = pulseEnabled,
         pulseIntervalMs = pulseIntervalMs,
-        pulseDurationMs = pulseDurationMs
+        pulseDurationMs = pulseDurationMs,
+        replaceKey = replaceKey
     }
 end
 
