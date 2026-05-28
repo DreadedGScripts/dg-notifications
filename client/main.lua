@@ -5,10 +5,32 @@ local DUPLICATE_ALERT_WINDOW_MS = 400
 local recentAlerts = {}
 local nuiReady = false
 local pendingAlerts = {}
+local focusGuardQueued = false
 
 local function dbg(message)
     if not NotifyConfig.debug then return end
     print(('[dg-notifications] %s'):format(tostring(message)))
+end
+
+local function enforceNonBlockingUi()
+    -- Notifications should never capture input or cursor.
+    SetNuiFocus(false, false)
+    SetNuiFocusKeepInput(false)
+end
+
+local function queueNonBlockingUiGuard()
+    if focusGuardQueued then
+        return
+    end
+
+    focusGuardQueued = true
+    CreateThread(function()
+        -- Run twice to recover from same-frame focus grabs by other resources.
+        enforceNonBlockingUi()
+        Wait(0)
+        enforceNonBlockingUi()
+        focusGuardQueued = false
+    end)
 end
 
 local function normalizeSeverity(severity)
@@ -212,6 +234,7 @@ local function notify(data, presetName, options)
     if shouldUseFeedFallback then
         feedFallback(payload.mainText)
     end
+    queueNonBlockingUiGuard()
     dbg(('Notification emitted [%s]: %s'):format(presetName or 'generic', payload.mainText))
 end
 
@@ -272,6 +295,7 @@ end)
 
 RegisterNUICallback('dgNotificationsReady', function(_, cb)
     nuiReady = true
+    queueNonBlockingUiGuard()
     sendUiConfig()
     flushPendingAlerts()
 
@@ -281,6 +305,7 @@ RegisterNUICallback('dgNotificationsReady', function(_, cb)
 end)
 
 CreateThread(function()
+    queueNonBlockingUiGuard()
     -- Keep retrying initial config briefly in case the NUI loads slowly.
     for _ = 1, 15 do
         Wait(500)
