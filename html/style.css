@@ -260,3 +260,44 @@ body {
     transform: scaleX(1);
   }
 }
+
+@media (max-width: 1280px) {
+  .alerts {
+    width: min(34vw, 440px);
+    top: 2.4vh;
+    right: 1vw;
+  }
+}
+
+@media (max-width: 900px) {
+  .alerts {
+    width: min(92vw, 420px);
+    right: 4vw;
+    top: 2vh;
+    gap: 8px;
+  }
+
+  .alert-content {
+    padding: 9px 10px 10px;
+  }
+
+  .alert-main {
+    font-size: 12px;
+  }
+
+  .alert-sub {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 540px) {
+  .alerts {
+    width: 96vw;
+    right: 2vw;
+  }
+
+  .alert-metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
